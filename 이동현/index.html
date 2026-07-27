@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ko" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나이스 스쿨매니저 - 급식, 학사일정, 날씨 & 미세먼지</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Pretendard Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Pretendard', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
+                    <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-slate-900 dark:text-white flex items-center gap-2">
+                        나이스 스쿨매니저
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">API 분리 구조</span>
+                    </h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">실시간 급식 · 날씨 & 미세먼지 · 시간표 · 학사일정</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Theme Toggle -->
+                <button onclick="toggleDarkMode()" title="다크모드 토글" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                    <i id="themeIcon" data-lucide="moon" class="w-5 h-5"></i>
+                </button>
+                <!-- Favorite Foods Modal Toggle -->
+                <button onclick="toggleModal('favoriteFoodModal')" title="선호 메뉴 설정" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors relative">
+                    <i data-lucide="heart" class="w-5 h-5 text-amber-500"></i>
+                    <span id="favFoodBadge" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-800"></span>
+                </button>
+                <!-- Allergy Warning Modal Toggle -->
+                <button onclick="toggleModal('allergyModal')" title="알레르기 경고 설정" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors relative">
+                    <i data-lucide="shield-alert" class="w-5 h-5"></i>
+                    <span id="allergyBadge" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-800"></span>
+                </button>
+                <!-- API Key Modal Toggle -->
+                <button onclick="toggleModal('settingsModal')" title="나이스 API 설정" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        
+        <!-- School Search Card -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-700/80 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                <!-- Office Selector -->
+                <div class="md:col-span-4">
+                    <label for="officeSelect" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">시·도 교육청 선택</label>
+                    <div class="relative">
+                        <select id="officeSelect" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm rounded-xl px-3 py-2.5 appearance-none focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium">
+                            <option value="B10">서울특별시교육청</option>
+                            <option value="C10">부산광역시교육청</option>
+                            <option value="D10">대구광역시교육청</option>
+                            <option value="E10">인천광역시교육청</option>
+                            <option value="F10">광주광역시교육청</option>
+                            <option value="G10">대전광역시교육청</option>
+                            <option value="H10">울산광역시교육청</option>
+                            <option value="I10">세종특별자치시교육청</option>
+                            <option value="J10" selected>경기도교육청</option>
+                            <option value="K10">강원특별자치도교육청</option>
+                            <option value="M10">충청북도교육청</option>
+                            <option value="N10">충청남도교육청</option>
+                            <option value="P10">전북특별자치도교육청</option>
+                            <option value="Q10">전라남도교육청</option>
+                            <option value="R10">경상북도교육청</option>
+                            <option value="S10">경상남도교육청</option>
+                            <option value="T10">제주특별자치도교육청</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-3 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <!-- School Search Input -->
+                <div class="md:col-span-8">
+                    <label for="schoolSearchInput" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">학교 이름 검색</label>
+                    <form onsubmit="handleSchoolSearch(event)" class="flex gap-2">
+                        <div class="relative flex-grow">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                            <input type="text" id="schoolSearchInput" placeholder="예: 판교고등학교, 분당중학교, 서울초등학교..." class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm rounded-xl pl-9 pr-3 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-all">
+                        </div>
+                        <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 whitespace-nowrap">
+                            <span>검색</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Search Results Container -->
+            <div id="schoolSearchResultContainer" class="hidden border-t border-slate-100 dark:border-slate-700 pt-3">
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">검색된 학교 목록:</p>
+                <div id="schoolSearchResultList" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto custom-scrollbar"></div>
+            </div>
+
+            <!-- Active Selected School Banner -->
+            <div id="selectedSchoolInfo" class="hidden bg-gradient-to-r from-emerald-500/10 to-teal-500/10 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-200/80 dark:border-emerald-800/50 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-emerald-500 text-white rounded-xl shadow-md shadow-emerald-500/20">
+                        <i data-lucide="school" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="displaySchoolName" class="font-bold text-slate-900 dark:text-white text-base"></span>
+                            <span id="displaySchoolType" class="text-xs font-semibold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"></span>
+                        </div>
+                        <p id="displaySchoolAddress" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Real-time School Weather & Fine Dust Card -->
+            <div id="schoolWeatherCard" class="hidden bg-gradient-to-br from-sky-500/10 via-blue-500/10 to-indigo-500/10 dark:from-sky-950/40 dark:via-blue-950/40 dark:to-indigo-950/40 border border-sky-200/80 dark:border-sky-800/50 rounded-xl p-3.5 transition-all">
+                <div class="flex items-center justify-between mb-2 pb-2 border-b border-sky-200/50 dark:border-sky-800/40">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-sky-800 dark:text-sky-300">
+                        <i data-lucide="cloud-sun" class="w-4 h-4 text-sky-500"></i>
+                        <span>학교 주변 실시간 날씨 & 미세먼지 정보</span>
+                    </div>
+                    <span id="weatherRefreshTime" class="text-[10px] text-slate-400 font-medium">실시간 조회</span>
+                </div>
+                <!-- Weather Details Grid -->
+                <div id="weatherContent" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+            </div>
+        </div>
+
+        <!-- Tab Switcher -->
+        <div id="tabContainer" class="hidden flex items-center justify-center p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-2xl max-w-lg mx-auto border border-slate-200 dark:border-slate-700">
+            <button id="tabMealBtn" onclick="switchTab('meal')" class="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-emerald-700 bg-white dark:bg-slate-700 dark:text-white shadow-sm">
+                <i data-lucide="utensils" class="w-4 h-4"></i>
+                <span>주간 급식표</span>
+            </button>
+            <button id="tabTimetableBtn" onclick="switchTab('timetable')" class="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+                <span>시간표</span>
+            </button>
+            <button id="tabScheduleBtn" onclick="switchTab('schedule')" class="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                <span>학사 일정</span>
+            </button>
+        </div>
+
+        <!-- TAB 1: MEAL PLAN SECTION -->
+        <div id="mealSection" class="hidden space-y-5">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex items-center gap-2">
+                    <button onclick="changeMealWeek(-1)" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="goToCurrentMealWeek()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200">
+                        이번 주
+                    </button>
+                    <button onclick="changeMealWeek(1)" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <span id="currentWeekRangeDisplay" class="font-extrabold text-slate-800 dark:text-white text-base sm:text-lg"></span>
+            </div>
+            <div id="mealCardsContainer" class="grid grid-cols-1 md:grid-cols-5 gap-4"></div>
+        </div>
+
+        <!-- TAB 2: TIMETABLE SECTION -->
+        <div id="timetableSection" class="hidden space-y-5">
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <label for="gradeSelect" class="text-xs font-bold text-slate-500 dark:text-slate-400">학년:</label>
+                        <select id="gradeSelect" onchange="fetchTimetable()" class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs rounded-xl px-2.5 py-2 font-bold outline-none">
+                            <option value="1">1학년</option>
+                            <option value="2">2학년</option>
+                            <option value="3">3학년</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="classSelect" class="text-xs font-bold text-slate-500 dark:text-slate-400">반:</label>
+                        <select id="classSelect" onchange="fetchTimetable()" class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs rounded-xl px-2.5 py-2 font-bold outline-none"></select>
+                    </div>
+                </div>
+            </div>
+            <div id="timetableContainer" class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto">
+                <table class="w-full text-center border-collapse min-w-[500px]">
+                    <thead>
+                        <tr class="border-b border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400">
+                            <th class="p-3 w-16 bg-slate-50 dark:bg-slate-900/50 rounded-tl-xl">교시</th>
+                            <th class="p-3">월</th><th class="p-3">화</th><th class="p-3">수</th><th class="p-3">목</th><th class="p-3 rounded-tr-xl">금</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timetableBody" class="divide-y divide-slate-100 dark:divide-slate-700/60 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: ACADEMIC SCHEDULE SECTION -->
+        <div id="scheduleSection" class="hidden space-y-5">
+            <div class="flex items-center justify-between bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex items-center gap-2">
+                    <button onclick="changeScheduleMonth(-1)" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                    <button onclick="goToCurrentScheduleMonth()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold">이번 달</button>
+                    <button onclick="changeScheduleMonth(1)" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+                </div>
+                <span id="currentMonthDisplay" class="font-extrabold text-slate-800 dark:text-white text-base"></span>
+            </div>
+            <div id="scheduleContainer" class="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-slate-200 dark:border-slate-700">
+                <div id="scheduleContent"></div>
+            </div>
+        </div>
+
+        <!-- Initial Placeholder Empty State -->
+        <div id="emptyState" class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm space-y-3">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                <i data-lucide="search" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">학교를 검색해 주세요</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">상단에서 교육청 선택 후 학교명을 검색하시면 실시간 날씨, 미세먼지, 급식표, 시간표를 불러옵니다.</p>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loadingState" class="hidden bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-emerald-500 border-t-transparent mb-3"></div>
+            <p class="text-slate-600 dark:text-slate-300 font-semibold text-sm">데이터를 조회 중입니다...</p>
+        </div>
+
+    </main>
+
+    <!-- Favorite Foods Modal -->
+    <div id="favoriteFoodModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md overflow-hidden p-4 space-y-4">
+            <h3 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="heart" class="w-5 h-5 text-amber-500"></i> 선호 메뉴 (특식) 알림 설정
+            </h3>
+            <div class="flex gap-2">
+                <input type="text" id="favFoodInput" placeholder="메뉴명 입력 (예: 치킨)" class="flex-grow bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs rounded-xl px-3 py-2.5">
+                <button onclick="addFavoriteFood()" class="px-4 py-2 bg-amber-500 text-white font-bold text-xs rounded-xl">추가</button>
+            </div>
+            <div id="favFoodChips" class="flex flex-wrap gap-1.5 min-h-[50px] p-2 bg-slate-50 dark:bg-slate-900 rounded-xl"></div>
+            <button onclick="toggleModal('favoriteFoodModal')" class="w-full py-2 bg-emerald-600 text-white font-bold text-xs rounded-xl">완료</button>
+        </div>
+    </div>
+
+    <!-- Allergy Settings Modal -->
+    <div id="allergyModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-lg overflow-hidden p-4 space-y-4">
+            <h3 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-5 h-5 text-rose-500"></i> 알레르기 경고 설정
+            </h3>
+            <div id="allergyCheckboxGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto custom-scrollbar"></div>
+            <div class="flex justify-end gap-2">
+                <button onclick="toggleModal('allergyModal')" class="px-4 py-2 bg-slate-200 dark:bg-slate-700 text-xs rounded-xl">닫기</button>
+                <button onclick="saveAllergySelection()" class="px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Key Settings Modal -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-4 space-y-4">
+            <h3 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="key" class="w-5 h-5 text-emerald-500"></i> API KEY 설정
+            </h3>
+            <div>
+                <label for="apiKeyInput" class="block text-xs font-bold mb-1">나이스 Open API KEY</label>
+                <input type="text" id="apiKeyInput" placeholder="sample 또는 개인 인증키" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs rounded-xl px-3 py-2">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button onclick="toggleModal('settingsModal')" class="px-4 py-2 bg-slate-200 dark:bg-slate-700 text-xs rounded-xl">취소</button>
+                <button onclick="saveApiKey()" class="px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs flex items-center gap-2 pointer-events-none">
+        <i id="toastIcon" data-lucide="info" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMessage">알림 메시지</span>
+    </div>
+
+    <script>
+        const ALLERGY_MAP = {
+            1: "난류", 2: "우유", 3: "메밀", 4: "땅콩", 5: "대두", 6: "밀", 7: "고등어",
+            8: "게", 9: "새우", 10: "돼지고기", 11: "복숭아", 12: "토마토", 13: "아황산류",
+            14: "호두", 15: "닭고기", 16: "쇠고기", 17: "오징어", 18: "조개류", 19: "잣"
+        };
+
+        const REGION_COORDS = {
+            'B10': { lat: 37.5665, lon: 126.9780 }, 'C10': { lat: 35.1796, lon: 129.0756 },
+            'D10': { lat: 35.8714, lon: 128.6014 }, 'E10': { lat: 37.4563, lon: 126.7052 },
+            'F10': { lat: 35.1595, lon: 126.8526 }, 'G10': { lat: 36.3504, lon: 127.3845 },
+            'H10': { lat: 35.5384, lon: 129.3114 }, 'I10': { lat: 36.4800, lon: 127.2890 },
+            'J10': { lat: 37.2750, lon: 127.0094 }, 'K10': { lat: 37.8853, lon: 127.7298 },
+            'M10': { lat: 36.6358, lon: 127.4914 }, 'N10': { lat: 36.6588, lon: 126.6728 },
+            'P10': { lat: 35.8242, lon: 127.1480 }, 'Q10': { lat: 34.8161, lon: 126.4629 },
+            'R10': { lat: 36.5760, lon: 128.5056 }, 'S10': { lat: 35.2383, lon: 128.6924 },
+            'T10': { lat: 33.4996, lon: 126.5312 }
+        };
+
+        let currentSchool = null;
+        let activeTab = 'meal';
+        let currentMealWeekOffset = 0;
+        let currentScheduleMonthOffset = 0;
+        let userFavoriteFoods = JSON.parse(localStorage.getItem('favFoods') || '["치킨", "돈까스", "피자", "스파게티"]');
+        let userAllergies = JSON.parse(localStorage.getItem('userAllergies') || '[]');
+        let userApiKey = localStorage.getItem('neisApiKey') || 'sample';
+
+        // 백엔드 /api/generate 서버리스 함수 호출 (정적 파일 환경 fallback 지원)
+        async function fetchFromBackend(type, params) {
+            try {
+                const queryParams = new URLSearchParams({ type, apiKey: userApiKey, ...params }).toString();
+                const response = await fetch(`/api/generate?${queryParams}`);
+                if (response.ok) {
+                    return await response.json();
+                }
+            } catch (err) {
+                console.warn('/api/generate 엔드포인트 호출 불가, 클라이언트 직접 요청으로 전환합니다.');
+            }
+
+            // Client-side Direct Fallback Logic
+            if (type === 'schoolSearch') {
+                const url = `https://open.neis.go.kr/hub/schoolInfo?KEY=${userApiKey}&Type=json&pIndex=1&pSize=20&ATPT_OFCDC_SC_CODE=${params.officeCode}&SCHUL_NM=${encodeURIComponent(params.schoolName)}`;
+                const res = await fetch(url);
+                return await res.json();
+            } else if (type === 'meal') {
+                const url = `https://open.neis.go.kr/hub/mealServiceDietInfo?KEY=${userApiKey}&Type=json&pIndex=1&pSize=100&ATPT_OFCDC_SC_CODE=${params.officeCode}&SD_SCHUL_CODE=${params.schoolCode}&MLSV_FROM_YMD=${params.fromDate}&MLSV_TO_YMD=${params.toDate}`;
+                const res = await fetch(url);
+                return await res.json();
+            } else if (type === 'timetable') {
+                let apiEndpoint = 'hisTimetable';
+                if (params.schoolType === '초등학교') apiEndpoint = 'elsTimetable';
+                else if (params.schoolType === '중학교') apiEndpoint = 'misTimetable';
+                else if (params.schoolType === '특수학교') apiEndpoint = 'spsTimetable';
+                const url = `https://open.neis.go.kr/hub/${apiEndpoint}?KEY=${userApiKey}&Type=json&pIndex=1&pSize=100&ATPT_OFCDC_SC_CODE=${params.officeCode}&SD_SCHUL_CODE=${params.schoolCode}&ALL_TI_YMD=${params.yearMonthDay}&GRADE=${params.grade}&CLASS_NM=${params.classNum}`;
+                const res = await fetch(url);
+                return await res.json();
+            } else if (type === 'schedule') {
+                const url = `https://open.neis.go.kr/hub/SchoolSchedule?KEY=${userApiKey}&Type=json&pIndex=1&pSize=100&ATPT_OFCDC_SC_CODE=${params.officeCode}&SD_SCHUL_CODE=${params.schoolCode}&AA_FROM_YMD=${params.fromDate}&AA_TO_YMD=${params.toDate}`;
+                const res = await fetch(url);
+                return await res.json();
+            } else if (type === 'weather') {
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${params.lat}&longitude=${params.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FTokyo`;
+                const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${params.lat}&longitude=${params.lon}&current=pm10,pm2_5&timezone=Asia%2FTokyo`;
+                const [wRes, aRes] = await Promise.all([fetch(weatherUrl).then(r=>r.json()), fetch(airUrl).then(r=>r.json())]);
+                return { weather: wRes.current, airQuality: aRes.current };
+            }
+            return null;
+        }
+
+        async function handleSchoolSearch(e) {
+            e.preventDefault();
+            const officeCode = document.getElementById('officeSelect').value;
+            const schoolName = document.getElementById('schoolSearchInput').value.trim();
+            if (!schoolName) return showToast('학교 이름을 입력해 주세요.', 'alert-circle');
+
+            showLoading(true);
+            try {
+                const data = await fetchFromBackend('schoolSearch', { officeCode, schoolName });
+                if (data?.schoolInfo?.[1]?.row) {
+                    renderSearchResultList(data.schoolInfo[1].row);
+                } else {
+                    showToast('검색 결과가 없습니다.', 'info');
+                }
+            } catch (err) {
+                showToast('학교 검색 중 오류가 발생했습니다.', 'alert-circle');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function renderSearchResultList(list) {
+            const container = document.getElementById('schoolSearchResultContainer');
+            const listEl = document.getElementById('schoolSearchResultList');
+            listEl.innerHTML = '';
+            container.classList.remove('hidden');
+
+            list.forEach(sch => {
+                const btn = document.createElement('button');
+                btn.className = "px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-emerald-500 hover:text-white text-xs font-semibold transition-all";
+                btn.textContent = `${sch.SCHUL_NM} (${sch.SCHUL_KND_SC_NM})`;
+                btn.onclick = () => selectSchool(sch);
+                listEl.appendChild(btn);
+            });
+        }
+
+        function selectSchool(school) {
+            currentSchool = school;
+            document.getElementById('schoolSearchResultContainer').classList.add('hidden');
+            document.getElementById('displaySchoolName').textContent = school.SCHUL_NM;
+            document.getElementById('displaySchoolType').textContent = school.SCHUL_KND_SC_NM;
+            document.getElementById('displaySchoolAddress').textContent = school.ORG_RDNMA || school.ORG_LNMAD;
+            document.getElementById('selectedSchoolInfo').classList.remove('hidden');
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('tabContainer').classList.remove('hidden');
+
+            // 반 드롭다운 채우기
+            const classSelect = document.getElementById('classSelect');
+            classSelect.innerHTML = '';
+            for(let i=1; i<=12; i++) {
+                const opt = document.createElement('option');
+                opt.value = i; opt.textContent = `${i}반`;
+                classSelect.appendChild(opt);
+            }
+
+            fetchWeatherInfo();
+            switchTab(activeTab);
+        }
+
+        async function fetchWeatherInfo() {
+            if (!currentSchool) return;
+            const officeCode = currentSchool.ATPT_OFCDC_SC_CODE;
+            const coords = REGION_COORDS[officeCode] || REGION_COORDS['J10'];
+
+            const weatherCard = document.getElementById('schoolWeatherCard');
+            const weatherContent = document.getElementById('weatherContent');
+            weatherCard.classList.remove('hidden');
+
+            try {
+                const data = await fetchFromBackend('weather', { lat: coords.lat, lon: coords.lon });
+                if (data?.weather && data?.airQuality) {
+                    const temp = Math.round(data.weather.temperature_2m);
+                    const humidity = data.weather.relative_humidity_2m;
+                    const pm10 = Math.round(data.airQuality.pm10);
+                    const pm25 = Math.round(data.airQuality.pm2_5);
+
+                    const getDustGrade = (val, type) => {
+                        const limit = type === 'pm10' ? [30, 80, 150] : [15, 35, 75];
+                        if (val <= limit[0]) return { label: '좋음', color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/60' };
+                        if (val <= limit[1]) return { label: '보통', color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/60' };
+                        if (val <= limit[2]) return { label: '나쁨', color: 'text-orange-500 bg-orange-50 dark:bg-orange-950/60' };
+                        return { label: '매우나쁨', color: 'text-rose-500 bg-rose-50 dark:bg-rose-950/60' };
+                    };
+
+                    const pm10Status = getDustGrade(pm10, 'pm10');
+                    const pm25Status = getDustGrade(pm25, 'pm25');
+
+                    weatherContent.innerHTML = `
+                        <div class="bg-white/70 dark:bg-slate-800/70 p-2 rounded-lg flex items-center gap-2">
+                            <i data-lucide="thermometer" class="w-4 h-4 text-rose-500"></i>
+                            <div><div class="text-[10px] text-slate-400">현재 기온</div><div class="font-bold">${temp}°C</div></div>
+                        </div>
+                        <div class="bg-white/70 dark:bg-slate-800/70 p-2 rounded-lg flex items-center gap-2">
+                            <i data-lucide="droplets" class="w-4 h-4 text-blue-500"></i>
+                            <div><div class="text-[10px] text-slate-400">습도</div><div class="font-bold">${humidity}%</div></div>
+                        </div>
+                        <div class="bg-white/70 dark:bg-slate-800/70 p-2 rounded-lg flex items-center gap-2">
+                            <i data-lucide="wind" class="w-4 h-4 text-teal-500"></i>
+                            <div><div class="text-[10px] text-slate-400">미세먼지(PM10)</div><div class="font-bold ${pm10Status.color} px-1.5 py-0.5 rounded">${pm10} ㎍/㎥ (${pm10Status.label})</div></div>
+                        </div>
+                        <div class="bg-white/70 dark:bg-slate-800/70 p-2 rounded-lg flex items-center gap-2">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-purple-500"></i>
+                            <div><div class="text-[10px] text-slate-400">초미세먼지(PM2.5)</div><div class="font-bold ${pm25Status.color} px-1.5 py-0.5 rounded">${pm25} ㎍/㎥ (${pm25Status.label})</div></div>
+                        </div>
+                    `;
+                    lucide.createIcons();
+                }
+            } catch (err) {
+                console.error('날씨 조회 실패:', err);
+            }
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            ['meal', 'timetable', 'schedule'].forEach(t => {
+                document.getElementById(`${t}Section`).classList.add('hidden');
+                document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`).className =
+                    "flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-slate-600 dark:text-slate-400";
+            });
+
+            document.getElementById(`${tab}Section`).classList.remove('hidden');
+            document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}Btn`).className =
+                "flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-emerald-700 bg-white dark:bg-slate-700 dark:text-white shadow-sm";
+
+            if (tab === 'meal') fetchMealPlan();
+            else if (tab === 'timetable') fetchTimetable();
+            else if (tab === 'schedule') fetchSchedule();
+        }
+
+        function renderFavFoodChips() {
+            const container = document.getElementById('favFoodChips');
+            if (!container) return;
+            container.innerHTML = userFavoriteFoods.map((food, idx) => `
+                <span class="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-200 text-xs px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-800 font-medium">
+                    ${food}
+                    <button onclick="removeFavoriteFood(${idx})" class="hover:text-amber-600 dark:hover:text-amber-400 font-bold ml-1">&times;</button>
+                </span>
+            `).join('');
+            
+            const badge = document.getElementById('favFoodBadge');
+            if (badge) badge.classList.toggle('hidden', userFavoriteFoods.length === 0);
+        }
+
+        function addFavoriteFood() {
+            const input = document.getElementById('favFoodInput');
+            const value = input.value.trim();
+            if (!value) return showToast('음식 이름을 입력해 주세요.', 'alert-circle');
+            if (!userFavoriteFoods.includes(value)) {
+                userFavoriteFoods.push(value);
+                localStorage.setItem('favFoods', JSON.stringify(userFavoriteFoods));
+                renderFavFoodChips();
+                input.value = '';
+                showToast(`'${value}'이(가) 선호 메뉴에 추가되었습니다.`);
+                if (currentSchool && activeTab === 'meal') fetchMealPlan();
+            }
+        }
+
+        function removeFavoriteFood(index) {
+            userFavoriteFoods.splice(index, 1);
+            localStorage.setItem('favFoods', JSON.stringify(userFavoriteFoods));
+            renderFavFoodChips();
+            if (currentSchool && activeTab === 'meal') fetchMealPlan();
+        }
+
+        function saveAllergySelection() {
+            const checkboxes = document.querySelectorAll('#allergyCheckboxGrid input[type="checkbox"]:checked');
+            userAllergies = Array.from(checkboxes).map(cb => cb.value);
+            localStorage.setItem('userAllergies', JSON.stringify(userAllergies));
+            
+            const badge = document.getElementById('allergyBadge');
+            if (badge) badge.classList.toggle('hidden', userAllergies.length === 0);
+            
+            toggleModal('allergyModal');
+            showToast('알레르기 정보가 저장되었습니다.');
+            if (currentSchool && activeTab === 'meal') fetchMealPlan();
+        }
+
+        function saveApiKey() {
+            const keyInput = document.getElementById('apiKeyInput');
+            const val = keyInput.value.trim();
+            userApiKey = val || 'sample';
+            localStorage.setItem('neisApiKey', userApiKey);
+            toggleModal('settingsModal');
+            showToast('API Key가 저장되었습니다.');
+        }
+
+        async function fetchTimetable() {
+            if (!currentSchool) return;
+            showLoading(true);
+
+            const grade = document.getElementById('gradeSelect').value;
+            const classNum = document.getElementById('classSelect').value;
+            const dates = getWeekDates(0);
+            const yearMonthDay = dates[0].ymd;
+
+            try {
+                const data = await fetchFromBackend('timetable', {
+                    officeCode: currentSchool.ATPT_OFCDC_SC_CODE,
+                    schoolCode: currentSchool.SD_SCHUL_CODE,
+                    schoolType: currentSchool.SCHUL_KND_SC_NM,
+                    yearMonthDay: yearMonthDay,
+                    grade: grade,
+                    classNum: classNum
+                });
+
+                renderTimetable(data);
+            } catch (err) {
+                showToast('시간표 정보를 불러오는데 실패했습니다.', 'alert-circle');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function renderTimetable(data) {
+            const tbody = document.getElementById('timetableBody');
+            if (!tbody) return;
+            
+            const timetableRows = data?.hisTimetable?.[1]?.row || data?.misTimetable?.[1]?.row || data?.elsTimetable?.[1]?.row || [];
+            
+            if (timetableRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">등록된 시간표 정보가 없거나 주말/방학 기간입니다.</td></tr>`;
+                return;
+            }
+
+            const grid = {};
+            const dates = getWeekDates(0);
+            
+            timetableRows.forEach(item => {
+                const perio = parseInt(item.PERIO);
+                const ymd = item.ALL_TI_YMD;
+                const subject = item.ITRT_CNTNT || item.SUBJECT;
+                if (!grid[perio]) grid[perio] = {};
+                grid[perio][ymd] = subject;
+            });
+
+            let html = '';
+            const periods = Object.keys(grid).map(Number).sort((a,b) => a - b);
+            if (periods.length === 0) {
+                periods.push(1, 2, 3, 4, 5, 6, 7);
+            }
+
+            periods.forEach(p => {
+                html += `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                    <td class="p-3 font-bold bg-slate-50 dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 border-r border-slate-100 dark:border-slate-700">${p}교시</td>`;
+                dates.forEach(d => {
+                    const subject = grid[p]?.[d.ymd] || '-';
+                    html += `<td class="p-3 font-medium text-slate-800 dark:text-slate-200">${subject}</td>`;
+                });
+                html += `</tr>`;
+            });
+
+            tbody.innerHTML = html;
+        }
+
+        async function fetchSchedule() {
+            if (!currentSchool) return;
+            showLoading(true);
+
+            const targetDate = new Date();
+            targetDate.setMonth(targetDate.getMonth() + currentScheduleMonthOffset);
+            const yyyy = targetDate.getFullYear();
+            const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+            
+            document.getElementById('currentMonthDisplay').textContent = `${yyyy}년 ${targetDate.getMonth() + 1}월`;
+
+            const fromDate = `${yyyy}${mm}01`;
+            const lastDay = new Date(yyyy, targetDate.getMonth() + 1, 0).getDate();
+            const toDate = `${yyyy}${mm}${String(lastDay).padStart(2, '0')}`;
+
+            try {
+                const data = await fetchFromBackend('schedule', {
+                    officeCode: currentSchool.ATPT_OFCDC_SC_CODE,
+                    schoolCode: currentSchool.SD_SCHUL_CODE,
+                    fromDate: fromDate,
+                    toDate: toDate
+                });
+
+                renderSchedule(data?.SchoolSchedule?.[1]?.row || []);
+            } catch (err) {
+                showToast('학사 일정을 불러오는데 실패했습니다.', 'alert-circle');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function renderSchedule(rows) {
+            const container = document.getElementById('scheduleContent');
+            if (!container) return;
+
+            if (!rows || rows.length === 0) {
+                container.innerHTML = `<p class="text-center text-slate-400 py-8">해당 월에 등록된 학사 일정이 없습니다.</p>`;
+                return;
+            }
+
+            rows.sort((a, b) => a.AA_YMD.localeCompare(b.AA_YMD));
+
+            container.innerHTML = `<div class="space-y-3">` + rows.map(item => {
+                const ymd = item.AA_YMD;
+                const month = parseInt(ymd.substring(4, 6));
+                const day = parseInt(ymd.substring(6, 8));
+                const eventName = item.EVENT_NM;
+                const isHoliday = item.SBTR_DD_SC_NM === '휴업일';
+
+                return `
+                    <div class="flex items-center justify-between p-3.5 rounded-xl border ${isHoliday ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50' : 'bg-slate-50/80 dark:bg-slate-900/40 border-slate-200 dark:border-slate-700'}">
+                        <div class="flex items-center gap-3">
+                            <span class="w-12 text-center font-extrabold text-sm ${isHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">${month}/${day}</span>
+                            <span class="font-bold text-sm text-slate-800 dark:text-slate-200">${eventName}</span>
+                        </div>
+                        ${isHoliday ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">휴업일</span>' : ''}
+                    </div>
+                `;
+            }).join('') + `</div>`;
+        }
+
+        function changeScheduleMonth(dir) {
+            currentScheduleMonthOffset += dir;
+            fetchSchedule();
+        }
+
+        function goToCurrentScheduleMonth() {
+            currentScheduleMonthOffset = 0;
+            fetchSchedule();
+        }
+
+        async function fetchMealPlan() {
+            if (!currentSchool) return;
+            showLoading(true);
+
+            const dates = getWeekDates(currentMealWeekOffset);
+            document.getElementById('currentWeekRangeDisplay').textContent = `${dates[0].month}.${dates[0].day} (월) ~ ${dates[4].month}.${dates[4].day} (금)`;
+
+            try {
+                const data = await fetchFromBackend('meal', {
+                    officeCode: currentSchool.ATPT_OFCDC_SC_CODE,
+                    schoolCode: currentSchool.SD_SCHUL_CODE,
+                    fromDate: dates[0].ymd,
+                    toDate: dates[4].ymd
+                });
+
+                renderMealCards(dates, data?.mealServiceDietInfo?.[1]?.row || []);
+            } catch (err) {
+                showToast('급식 정보를 불러오는데 실패했습니다.', 'alert-circle');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function renderMealCards(dates, mealRows) {
+            const container = document.getElementById('mealCardsContainer');
+            container.innerHTML = '';
+
+            dates.forEach(d => {
+                const meal = mealRows.find(r => r.MLSV_YMD === d.ymd);
+                const card = document.createElement('div');
+                card.className = "bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 flex flex-col justify-between shadow-sm";
+
+                let contentHtml = '<p class="text-xs text-slate-400 py-6 text-center">급식 정보가 없습니다.</p>';
+                if (meal?.DDISH_NM) {
+                    const dishes = meal.DDISH_NM.split('<br/>').map(dish => {
+                        let cleaned = dish.replace(/\([0-9\.]+\)/g, '').trim();
+                        let isFav = userFavoriteFoods.some(f => f && cleaned.includes(f));
+                        return `<li class="py-1 flex items-center justify-between">
+                            <span class="${isFav ? 'font-bold text-amber-600 dark:text-amber-400' : ''}">${cleaned}</span>
+                            ${isFav ? '<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">⭐ 특식</span>' : ''}
+                        </li>`;
+                    }).join('');
+
+                    contentHtml = `<ul class="divide-y divide-slate-100 dark:divide-slate-700/50 text-xs">${dishes}</ul>
+                        <div class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-400 flex justify-between">
+                            <span>열량</span><span class="font-bold text-slate-600 dark:text-slate-300">${meal.CAL_INFO}</span>
+                        </div>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-700">
+                            <span class="font-extrabold text-sm">${d.month}/${d.day} (${d.dayName})</span>
+                        </div>
+                        ${contentHtml}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function getWeekDates(offset = 0) {
+            const now = new Date();
+            const dayOfWeek = now.getDay();
+            const monday = new Date(now);
+            monday.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1) + (offset * 7));
+
+            const daysName = ['월', '화', '수', '목', '금'];
+            return Array.from({ length: 5 }, (_, i) => {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                return { ymd: `${yyyy}${mm}${dd}`, month: d.getMonth() + 1, day: d.getDate(), dayName: daysName[i] };
+            });
+        }
+
+        function changeMealWeek(dir) { currentMealWeekOffset += dir; fetchMealPlan(); }
+        function goToCurrentMealWeek() { currentMealWeekOffset = 0; fetchMealPlan(); }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            document.getElementById('themeIcon').setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            lucide.createIcons();
+        }
+
+        function toggleModal(id) { document.getElementById(id).classList.toggle('hidden'); }
+        function showLoading(show) { document.getElementById('loadingState').classList.toggle('hidden', !show); }
+        function showToast(msg, icon = 'info') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 2500);
+        }
+
+        window.onload = () => {
+            lucide.createIcons();
+            
+            // API Key input field init
+            const apiKeyInput = document.getElementById('apiKeyInput');
+            if (apiKeyInput) apiKeyInput.value = userApiKey;
+
+            // Favorite foods chip rendering
+            renderFavFoodChips();
+
+            // Allergy checkboxes setup & restoration
+            const grid = document.getElementById('allergyCheckboxGrid');
+            grid.innerHTML = '';
+            Object.entries(ALLERGY_MAP).forEach(([code, name]) => {
+                const checked = userAllergies.includes(code) ? 'checked' : '';
+                grid.innerHTML += `<label class="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"><input type="checkbox" value="${code}" ${checked} class="rounded border-slate-300 dark:border-slate-700 text-emerald-600 focus:ring-emerald-500"> ${code}.${name}</label>`;
+            });
+
+            // Update allergy badge
+            const allergyBadge = document.getElementById('allergyBadge');
+            if (allergyBadge) allergyBadge.classList.toggle('hidden', userAllergies.length === 0);
+        };
+    </script>
+</body>
+</html>
